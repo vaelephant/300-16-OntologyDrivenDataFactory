@@ -859,31 +859,30 @@ function Builder({ projectId, datasetId }: { projectId: string; datasetId: strin
               </div>
               {!report.ready && (
                 <p role="alert" className="rounded-md border border-error/40 bg-error-container px-3 py-2 text-sm text-on-error-container">
-                  需要至少三个有效实体，且每个实体只能有一条有效基线记录。
+                  需要至少三个有效实体，且每个实体只能有一条有效基线记录。下方可视化仍可参考（含数据密度）。
                 </p>
               )}
-              {report.ready && (
-                <>
-                  <p className="text-sm text-on-surface">
-                    训练 {report.counts.train} · 验证 {report.counts.validation} · 测试 {report.counts.test}
-                  </p>
-                  {report.viz ? (
-                    <TrainingDatasetViz viz={report.viz} />
-                  ) : (
-                    <details>
-                      <summary className="cursor-pointer text-sm text-on-surface-variant">查看特征缺失率</summary>
-                      {Object.entries(report.missing_by_feature)
-                        .sort((a, b) => b[1] - a[1])
-                        .map(([id, n]) => (
-                          <div key={id} className="flex justify-between border-b border-outline-variant/40 py-2 text-sm">
-                            <span>{fields.find((f) => f.field_id === id)?.label ?? id}</span>
-                            <span>{((100 * n) / report.eligible_entities).toFixed(1)}%</span>
-                          </div>
-                        ))}
-                    </details>
-                  )}
-                </>
+              {(report.counts?.train != null || report.viz) && (
+                <p className="text-sm text-on-surface">
+                  训练 {report.counts?.train ?? "—"} · 验证 {report.counts?.validation ?? "—"} · 测试 {report.counts?.test ?? "—"}
+                </p>
               )}
+              {/* Always show viz when present — do not gate 数据密度 behind report.ready */}
+              {report.viz ? (
+                <TrainingDatasetViz viz={report.viz} />
+              ) : Object.keys(report.missing_by_feature || {}).length > 0 ? (
+                <details open>
+                  <summary className="cursor-pointer text-sm text-on-surface-variant">查看特征缺失率 / 密度参考</summary>
+                  {Object.entries(report.missing_by_feature)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([id, n]) => (
+                      <div key={id} className="flex justify-between border-b border-outline-variant/40 py-2 text-sm">
+                        <span>{fields.find((f) => f.field_id === id)?.label ?? id}</span>
+                        <span>{((100 * n) / Math.max(1, report.eligible_entities)).toFixed(1)}%</span>
+                      </div>
+                    ))}
+                </details>
+              ) : null}
             </div>
           )}
           <div className="flex justify-between gap-2">

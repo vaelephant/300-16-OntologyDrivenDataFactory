@@ -41,26 +41,30 @@ function toViz(snap: MetricsSnapshot): TrainingViz | null {
   const obs = snap.observation_completeness
   const roles = snap.role_counts
   const imp = snap.importance_proxy
-  if (!corr || !pca || !obs || !roles || !imp) return null
-  const split_counts = Object.entries(snap.overview.split_counts || {}).map(([split, count]) => ({
-    split,
-    count: Number(count) || 0,
-  }))
   const missing_rates = (snap.missing_rank || []).map((r) => ({
     feature: r.feature,
     label: r.label,
     missing: r.missing,
     rate: r.rate,
   }))
+  // Prefer full viz; still allow 数据密度 when corr/pca snapshots are incomplete.
+  const hasDensity = Boolean(snap.field_density?.features?.length || missing_rates.length)
+  if (!corr || !pca || !obs || !roles || !imp) {
+    if (!hasDensity) return null
+  }
+  const split_counts = Object.entries(snap.overview.split_counts || {}).map(([split, count]) => ({
+    split,
+    count: Number(count) || 0,
+  }))
   return {
     split_counts,
     missing_rates,
-    role_counts: roles,
+    role_counts: roles || [],
     label_distribution:
       snap.label.available && snap.label.metrics
         ? { overall: snap.label.metrics.class_counts, by_split: snap.label.metrics.by_split }
         : null,
-    observation_completeness: obs,
+    observation_completeness: obs || { mean: 0, bins: [] },
     field_density: snap.field_density,
     missing_matrix: snap.missing_matrix
       ? {
@@ -72,14 +76,14 @@ function toViz(snap: MetricsSnapshot): TrainingViz | null {
           note: snap.missing_matrix.note,
         }
       : null,
-    correlation: corr,
+    correlation: corr || { features: [], matrix: [], top_pairs: [], note: "相关矩阵未保存" },
     pca: {
-      points: pca.points,
-      explained_variance: pca.explained_variance,
-      features_used: pca.features_used || [],
-      note: pca.note,
+      points: pca?.points || [],
+      explained_variance: pca?.explained_variance || [],
+      features_used: pca?.features_used || [],
+      note: pca?.note || "PCA 未保存",
     },
-    importance_proxy: imp,
+    importance_proxy: imp || { method: "none", items: [], note: "贡献近似未保存" },
   }
 }
 
